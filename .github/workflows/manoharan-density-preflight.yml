@@ -1,0 +1,35 @@
+name: Odd-density package preflight
+on:
+  push:
+    branches: ["staging/manoharan-collatz-tail-density"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: other/manoharan-collatz-tail-density
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: other/manoharan-collatz-tail-density
+          build: false
+      - name: Build and verify scoped package
+        run: |
+          set -euxo pipefail
+          lake exe cache get
+          FP_DIR=.lake/packages/PaperLib
+          python3 "$FP_DIR/scripts/fix_lean_lint.py" --check Papers/manoharan_collatz_tail_density
+          lake build --no-ansi -q
+          lake exe runLinter --no-build Papers.manoharan_collatz_tail_density
+          lake exe module-system Papers.manoharan_collatz_tail_density
+          lake exe axioms --root Papers
+          python3 "$FP_DIR/scripts/check_source_options.py" Papers/manoharan_collatz_tail_density
+          python3 "$FP_DIR/scripts/formalization_yaml.py" validate formalization.yaml
