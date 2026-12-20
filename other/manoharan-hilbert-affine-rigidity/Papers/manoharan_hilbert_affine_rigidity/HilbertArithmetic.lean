@@ -82,8 +82,8 @@ theorem hilbert_residue_class_spacing (m r q₁ q₂ : ℕ) (hne : q₁ ≠ q₂
     omega
 
 theorem hilbert_binary_exit_lifts_distinct (y slope q₂ q₃ : ℕ)
-    (exit₂ : (y + slope * q₂) % 4^8 = 2 * 4^7)
-    (exit₃ : (y + slope * q₃) % 4^8 = 3 * 4^7) :
+    (exit₂ : (y + slope * q₂) % 4 ^ 8 = 2 * 4 ^ 7)
+    (exit₃ : (y + slope * q₃) % 4 ^ 8 = 3 * 4 ^ 7) :
     q₂ ≠ q₃ := by
   intro equal
   rw [equal] at exit₂
@@ -158,6 +158,7 @@ theorem hilbert_seven_inverse :
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 1000000 in
+-- Kernel evaluation enumerates the finite seven-transition offset certificate.
 theorem hilbert_seven_offset_certificate :
     (hilbertSevenOffsets 7).all
       (fun c => decide ((hilbertSevenInverse * c) % 65536^7 ≤
@@ -239,7 +240,7 @@ theorem hilbert_seven_restricted_floor (u w : ℕ) :
     exact ⟨nonzero, by simpa only [eq] using step⟩
 
 theorem hilbert_seven_original_seed_lower_bound (n : ℕ) (u d : ℕ → ℕ)
-    (shift : n + 7 = 4^7 * u 0) (positive : 0 < u 0)
+    (shift : n + 7 = 4 ^ 7 * u 0) (positive : 0 < u 0)
     (step : ∀ i < 7, 65536 * u (i + 1) = 78125 * u i + d i)
     (digits : ∀ i < 7, 21 ≤ d i ∧ d i ≤ 23) :
     91026764661237658433659094595125241 ≤ n := by
@@ -278,6 +279,7 @@ theorem hilbert_seven_four_seed_step (a b c e a' b' c' e' da db dc de : ℤ)
   omega
 
 set_option maxHeartbeats 1200000 in
+-- The induction tracks three gap invariants and uses nonlinear arithmetic normalization.
 theorem hilbert_seven_four_seed_gap (u d : Fin 4 → ℕ → ℤ) (T : ℕ)
     (ap₁ : u 0 0 + u 2 0 = 2 * u 1 0) (ap₂ : u 1 0 + u 3 0 = 2 * u 2 0)
     (step : ∀ a i, i < T → 65536 * u a (i+1) = 78125 * u a i + d a i)
@@ -356,11 +358,9 @@ theorem hilbert_seven_constant_digit_forces_gap (u : ℕ → ℤ) (d : ℤ) (B :
         ring
       _ = 78125 * w j i + d := by rw [step i hi, homogeneous i hi]; dsimp [w]; ring
   have ap₁ : w 0 0 + w 2 0 = 2 * w 1 0 := by
-    norm_num [w]
-    <;> ring
+    norm_num [w]; ring
   have ap₂ : w 1 0 + w 3 0 = 2 * w 2 0 := by
-    norm_num [w]
-    <;> ring
+    norm_num [w]; ring
   have gap : w 1 0 - w 0 0 = 12589 * u 0 + d := by
     norm_num [w, z]
   rw [← gap]
