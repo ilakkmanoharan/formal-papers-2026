@@ -59,10 +59,10 @@ theorem count_one (x : ℕ) :
   rw [evenCount, Finset.card_filter, Finset.sum_range_one, Function.iterate_zero_apply]
 
 theorem even_step (x : ℕ) (h : x % 2 = 0) : ordinary x = x / 2 :=
-  if_pos (Nat.even_iff.mpr h)
+  ite_eq_left (Nat.even_iff.mpr h)
 
 theorem odd_step (x : ℕ) (h : x % 2 ≠ 0) : ordinary x = 3 * x + 1 :=
-  if_neg (fun he => h (Nat.even_iff.mp he))
+  ite_eq_right (fun he => h (Nat.even_iff.mp he))
 
 theorem shortcut_prefix (t x : ℕ) :
     ordinary^[t + oddCount t x] x = shortcut^[t] x ∧
@@ -74,13 +74,13 @@ theorem shortcut_prefix (t x : ℕ) :
     · have hs : ordinary x = shortcut x := by simp [shortcut, hx, even_step x hx]
       obtain ⟨hsuffix, hc⟩ := ih (shortcut x)
       have hm : t + 1 + oddCount (t + 1) x = 1 + (t + oddCount t (shortcut x)) := by
-        simp only [oddCount, hx, if_true, Nat.zero_add]
+        simp only [oddCount, hx, ite_true, Nat.zero_add]
         omega
       rw [hm]
       constructor
       · rw [Nat.add_comm 1, Function.iterate_add_apply, Function.iterate_one, hs, hsuffix,
           Function.iterate_succ_apply]
-      · rw [count_add, count_one, Function.iterate_one, hs, hc, if_pos hx]
+      · rw [count_add, count_one, Function.iterate_one, hs, hc, ite_eq_left hx]
         omega
     · have he : (3 * x + 1) % 2 = 0 := by omega
       have hs : ordinary^[2] x = shortcut x := by
@@ -89,10 +89,10 @@ theorem shortcut_prefix (t x : ℕ) :
         simp [shortcut, hx]
       have hc2 : evenCount 2 x = 1 := by
         rw [show 2 = 1 + 1 by decide, count_add, count_one, count_one, Function.iterate_one,
-          odd_step x hx, if_neg hx, if_pos he]
+          odd_step x hx, ite_eq_right hx, ite_eq_left he]
       obtain ⟨hsuffix, hc⟩ := ih (shortcut x)
       have hm : t + 1 + oddCount (t + 1) x = 2 + (t + oddCount t (shortcut x)) := by
-        simp only [oddCount, hx, if_false]
+        simp only [oddCount, hx, ite_false]
         omega
       rw [hm]
       constructor
@@ -139,7 +139,7 @@ theorem product_above_cutoff (t x : ℕ)
       769 ^ oddCount (t + 1) x * x
     by_cases he : x % 2 = 0
     · have hcount : oddCount (t + 1) x = o := by simp [oddCount, he, o, y]
-      have hy : 2 * y ≤ x := by dsimp [y, shortcut]; rw [if_pos he]; omega
+      have hy : 2 * y ≤ x := by dsimp [y, shortcut]; rw [ite_eq_left he]; omega
       rw [hcount, Nat.pow_succ]
       calc
         (2 ^ t * 2 * 256 ^ o) * z = 2 * ((2 ^ t * 256 ^ o) * z) := by ac_rfl
@@ -150,7 +150,7 @@ theorem product_above_cutoff (t x : ℕ)
         simp [oddCount, he, o, y, Nat.add_comm]
       have hy : 512 * y ≤ 769 * x := by
         dsimp [y, shortcut]
-        rw [if_neg he]
+        rw [ite_eq_right he]
         omega
       rw [hcount, Nat.pow_succ, Nat.pow_succ, Nat.pow_succ]
       calc
@@ -219,6 +219,7 @@ theorem shortcut_iterate_pos (x t : ℕ) (hx : 0 < x) : 0 < shortcut^[t] x := by
     exact ih (shortcut x) (shortcut_pos x hx)
 
 set_option maxHeartbeats 2000000 in
+-- Kernel checking the finite orbit table evaluates up to 255 × 150 shortcut steps.
 set_option maxRecDepth 10000 in
 private theorem short_orbit_table :
     (List.range 255).all (fun i => decide
