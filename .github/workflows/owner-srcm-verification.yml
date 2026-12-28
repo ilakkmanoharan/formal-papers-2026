@@ -1,0 +1,53 @@
+name: Owner SRCM standalone verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'theory/SRCM-2026-12-27/**'
+      - '.github/workflows/owner-srcm-verification.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'theory/SRCM-2026-12-27/**'
+      - '.github/workflows/owner-srcm-verification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-srcm:
+    if: github.repository == 'ilakkmanoharan/formal-papers-2026'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact research revision
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Validate packet and pinned toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd theory/SRCM-2026-12-27
+          sha256sum --check SHA256SUMS
+          test "$(cat lean/lean-toolchain)" = 'leanprover/lean4:v4.19.0'
+          curl --fail --location --retry 3 https://releases.lean-lang.org/lean4/v4.19.0/lean-4.19.0-linux.tar.zst --output "$RUNNER_TEMP/lean.tar.zst"
+          printf '%s  %s\n' '6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe' "$RUNNER_TEMP/lean.tar.zst" | sha256sum --check
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+      - name: Kernel check and exact axiom audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd theory/SRCM-2026-12-27
+          lean="$RUNNER_TEMP/lean-4.19.0-linux/bin/lean"
+          "$lean" --version | tee "$RUNNER_TEMP/srcm-version.txt"
+          diff -u evidence/lean-version.txt "$RUNNER_TEMP/srcm-version.txt"
+          if grep -En '(^|[^[:alnum:]_])(sorry|admit|axiom|native_decide)([^[:alnum:]_]|$)' lean/SRCM.lean; then exit 1; fi
+          "$lean" lean/SRCM.lean | tee "$RUNNER_TEMP/srcm-axioms.txt"
+          echo 'Lean exit code: 0' >> "$RUNNER_TEMP/srcm-axioms.txt"
+          diff -u evidence/lean-axioms.txt "$RUNNER_TEMP/srcm-axioms.txt"
+          test "$(grep -c '^theorem ' lean/SRCM.lean)" -eq 19
+      - name: Run exact finite regression
+        run: python3 -m unittest discover -s theory/SRCM-2026-12-27/tests -v
