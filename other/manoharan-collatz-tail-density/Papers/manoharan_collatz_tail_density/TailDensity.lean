@@ -8,7 +8,6 @@ module
 public import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
 public import Mathlib.Algebra.BigOperators.Fin
 public import Mathlib.Algebra.Ring.Parity
-import Lean.Elab.Tactic.Omega
 
 /-! # An odd-density criterion for Collatz convergence
 
@@ -58,11 +57,13 @@ theorem count_one (x : ℕ) :
     evenCount 1 x = (if x % 2 = 0 then 1 else 0) := by
   rw [evenCount, Finset.card_filter, Finset.sum_range_one, Function.iterate_zero_apply]
 
-theorem even_step (x : ℕ) (h : x % 2 = 0) : ordinary x = x / 2 :=
-  ite_eq_left (Nat.even_iff.mpr h)
+theorem even_step (x : ℕ) (h : x % 2 = 0) : ordinary x = x / 2 := by
+  have he : Even x := Nat.even_iff.mpr h
+  simp [ordinary, he]
 
-theorem odd_step (x : ℕ) (h : x % 2 ≠ 0) : ordinary x = 3 * x + 1 :=
-  ite_eq_right (fun he => h (Nat.even_iff.mp he))
+theorem odd_step (x : ℕ) (h : x % 2 ≠ 0) : ordinary x = 3 * x + 1 := by
+  have he : ¬ Even x := fun he => h (Nat.even_iff.mp he)
+  simp [ordinary, he]
 
 theorem shortcut_prefix (t x : ℕ) :
     ordinary^[t + oddCount t x] x = shortcut^[t] x ∧
@@ -80,7 +81,8 @@ theorem shortcut_prefix (t x : ℕ) :
       constructor
       · rw [Nat.add_comm 1, Function.iterate_add_apply, Function.iterate_one, hs, hsuffix,
           Function.iterate_succ_apply]
-      · rw [count_add, count_one, Function.iterate_one, hs, hc, ite_eq_left hx]
+      · rw [count_add, count_one, Function.iterate_one, hs, hc]
+        simp only [hx, ite_true]
         omega
     · have he : (3 * x + 1) % 2 = 0 := by omega
       have hs : ordinary^[2] x = shortcut x := by
@@ -89,7 +91,8 @@ theorem shortcut_prefix (t x : ℕ) :
         simp [shortcut, hx]
       have hc2 : evenCount 2 x = 1 := by
         rw [show 2 = 1 + 1 by decide, count_add, count_one, count_one, Function.iterate_one,
-          odd_step x hx, ite_eq_right hx, ite_eq_left he]
+          odd_step x hx]
+        simp [hx, he]
       obtain ⟨hsuffix, hc⟩ := ih (shortcut x)
       have hm : t + 1 + oddCount (t + 1) x = 2 + (t + oddCount t (shortcut x)) := by
         simp only [oddCount, hx, ite_false]
@@ -139,7 +142,7 @@ theorem product_above_cutoff (t x : ℕ)
       769 ^ oddCount (t + 1) x * x
     by_cases he : x % 2 = 0
     · have hcount : oddCount (t + 1) x = o := by simp [oddCount, he, o, y]
-      have hy : 2 * y ≤ x := by dsimp [y, shortcut]; rw [ite_eq_left he]; omega
+      have hy : 2 * y ≤ x := by dsimp [y, shortcut]; simp only [he, ite_true]; omega
       rw [hcount, Nat.pow_succ]
       calc
         (2 ^ t * 2 * 256 ^ o) * z = 2 * ((2 ^ t * 256 ^ o) * z) := by ac_rfl
@@ -150,7 +153,7 @@ theorem product_above_cutoff (t x : ℕ)
         simp [oddCount, he, o, y, Nat.add_comm]
       have hy : 512 * y ≤ 769 * x := by
         dsimp [y, shortcut]
-        rw [ite_eq_right he]
+        simp only [he, ite_false]
         omega
       rw [hcount, Nat.pow_succ, Nat.pow_succ, Nat.pow_succ]
       calc
@@ -218,13 +221,11 @@ theorem shortcut_iterate_pos (x t : ℕ) (hx : 0 < x) : 0 < shortcut^[t] x := by
     rw [Function.iterate_succ_apply]
     exact ih (shortcut x) (shortcut_pos x hx)
 
-set_option maxHeartbeats 2000000 in
 -- Kernel checking the finite orbit table evaluates up to 255 × 150 shortcut steps.
-set_option maxRecDepth 10000 in
 private theorem short_orbit_table :
     (List.range 255).all (fun i => decide
       (shortcut^[150] (i + 1) = 1 ∨ shortcut^[150] (i + 1) = 2)) = true := by
-  decide
+  decide +kernel
 
 theorem small_seed_hits_one (x : ℕ) (hx : 0 < x) (hsmall : x < 256) :
     ∃ t, shortcut^[t] x = 1 := by
@@ -287,9 +288,8 @@ theorem small_tail_residual (v k e : ℕ) (hv : 0 < v) (hsmall : v < 256) :
   residue27_residual v k e (small_tail_densitySlack v hv hsmall)
 
 -- q = 9 gives the eligible seed 36,891, with k = 0, e = 2 and positive debt 5.
-set_option maxRecDepth 10000 in
 theorem residue27_q9_densitySlack : DensitySlack 44321 :=
-  hits_one_densitySlack 44321 49 (by decide)
+  hits_one_densitySlack 44321 49 (by decide +kernel)
 
 
 /-- The criterion is nonvacuous: the positive seed 1 satisfies it. -/
