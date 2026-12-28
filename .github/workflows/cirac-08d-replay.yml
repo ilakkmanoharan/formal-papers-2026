@@ -1,0 +1,39 @@
+name: CIRAC 08D standalone kernel replay
+on:
+  push:
+    paths:
+      - 'research/CIRAC-08D-2026-12-27/**'
+      - '.github/workflows/cirac-08d-replay.yml'
+  pull_request:
+    paths:
+      - 'research/CIRAC-08D-2026-12-27/**'
+      - '.github/workflows/cirac-08d-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean
+        run: |
+          curl --fail --location --silent --show-error -o "$RUNNER_TEMP/lean.tar.zst" https://github.com/leanprover/lean4/releases/download/v4.19.0/lean-4.19.0-linux.tar.zst
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.19.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Replay exact source and test
+        working-directory: research/CIRAC-08D-2026-12-27
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          bash tests/replay.sh | tee "$RUNNER_TEMP/cirac-08d.log"
+          ! grep -E 'sorryAx|error:' "$RUNNER_TEMP/cirac-08d.log"
+          test "$(grep -c 'depends on axioms' "$RUNNER_TEMP/cirac-08d.log")" = 75
+          python3 tests/regression.py > "$RUNNER_TEMP/regression.json"
+          diff -u evidence/regression.json "$RUNNER_TEMP/regression.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CIRAC-08D-replay
+          path: |
+            ${{ runner.temp }}/cirac-08d.log
+            ${{ runner.temp }}/regression.json
