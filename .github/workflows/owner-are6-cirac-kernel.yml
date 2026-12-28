@@ -1,0 +1,40 @@
+name: Owner-fork AR-E6 and CIRAC kernel replay
+on:
+  push:
+    branches:
+      - 'research/ar-e6-formal-cirac-20261227'
+  pull_request:
+    branches:
+      - 'research/gfg-r7d-20261225'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean 4.19.0
+        run: |
+          curl --fail --location --silent --show-error -o "$RUNNER_TEMP/lean.tar.zst" https://github.com/leanprover/lean4/releases/download/v4.19.0/lean-4.19.0-linux.tar.zst
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.19.0-linux/bin" >> "$GITHUB_PATH"
+      - name: Standalone declaration and axiom replay (not complete paper formalization)
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean --version
+          lean research/ar-e6-formal-cirac-2026-12-27/ARE6Formal.lean | tee are6.log
+          lean research/ar-e6-formal-cirac-2026-12-27/CIRAC.lean | tee cirac.log
+          test "$(grep -c 'depends on axioms' are6.log)" -eq 30
+          test "$(grep -Ec 'depends on axioms|does not depend on any axioms' cirac.log)" -eq 10
+          if grep -E 'sorryAx|error:' are6.log cirac.log; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lean-kernel-audit
+          path: |
+            are6.log
+            cirac.log
