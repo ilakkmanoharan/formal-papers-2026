@@ -1,0 +1,37 @@
+name: Yang-Mills Wilson W3 discrete audit
+on:
+  push:
+    branches: [research/ym-wilson-w3-20261228]
+    paths: ['research/ym-wilson-w3-20261228/**', '.github/workflows/ym-w3-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  uniform:
+    if: github.repository == 'ilakkmanoharan/formal-papers-2026'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean 4.33.1
+        shell: bash
+        run: |
+          curl --fail --location --silent --show-error https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Check exact certificates and axiom audit
+        working-directory: research/ym-wilson-w3-20261228
+        shell: bash
+        run: |
+          set -euo pipefail
+          elan run leanprover/lean4:v4.33.1 lean --version
+          for f in */lean/*.lean; do
+            echo "AUDIT $f"
+            elan run leanprover/lean4:v4.33.1 lean "$f" 2>&1 | tee -a audit.log
+          done
+          if grep -Eq 'sorryAx|Lean.ofReduceBool|error:|declaration uses .sorry.' audit.log; then exit 1; fi
+          if grep -E 'depends on axioms:' audit.log | grep -Ev 'depends on axioms: \[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]' ; then exit 1; fi
+      - name: Exact rational finite regressions
+        working-directory: research/ym-wilson-w3-20261228
+        run: python3 -m unittest discover -s tests -v
