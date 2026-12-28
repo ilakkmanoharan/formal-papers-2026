@@ -9,7 +9,6 @@ public import Mathlib.Data.Nat.ModEq
 public import Mathlib.RingTheory.Coprime.Lemmas
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
-import Lean.Elab.Tactic.Omega
 
 /-! # Supporting arithmetic for the Hilbert Collatz-type map
 
@@ -45,14 +44,11 @@ def hilbertDrops (start current : ℕ) : ℕ → Bool
   | 0 => decide (current < start)
   | steps + 1 => decide (current < start) || hilbertDrops start (hilbertStep current) steps
 
-set_option maxRecDepth 10000 in
 theorem hilbert_small_starts_divisible_after_shift :
     (List.range 63).all
       (fun q => let n := (q + 1) * 4^7 - 7; hilbertDrops n n 24) = true := by
   decide
 
-set_option maxRecDepth 10000 in
-set_option exponentiation.threshold 1024 in
 theorem hilbert_cycle_power_comparisons :
     (5 : ℕ)^497 * (4^10)^80 < 4^497 * (4^11 - 23)^80 ∧
       (4 : ℕ)^(127 + 789) < 5^789 := by
@@ -156,8 +152,6 @@ theorem hilbert_seven_inverse :
     hilbertSevenInverse * 78125^7 ≡ 1 [MOD 65536^7] := by
   decide +kernel
 
-set_option maxRecDepth 20000 in
-set_option maxHeartbeats 1000000 in
 -- Kernel evaluation enumerates the finite seven-transition offset certificate.
 theorem hilbert_seven_offset_certificate :
     (hilbertSevenOffsets 7).all
@@ -193,7 +187,6 @@ theorem hilbert_seven_consecutive_prefix_lower_bound (u d : ℕ → ℕ)
     Nat.mod_eq_of_lt hsum, Nat.zero_mod] at h₂
   omega
 
-set_option exponentiation.threshold 128 in
 theorem hilbert_seven_complexity_power_gap :
     (78125 : ℕ)^63 < 65536^64 := by
   decide +kernel
@@ -278,11 +271,27 @@ theorem hilbert_seven_four_seed_step (a b c e a' b' c' e' da db dc de : ℤ)
   clear ap₁ ap₂ ha hb hc he
   omega
 
-set_option maxHeartbeats 1200000 in
--- The induction tracks three gap invariants and uses nonlinear arithmetic normalization.
+-- Isolate the linear cancellation from the dependent induction context.
+private theorem hilbert_equal_digit_gap (a b a' b' da db : ℤ)
+    (ha : 65536 * a' = 78125 * a + da)
+    (hb : 65536 * b' = 78125 * b + db) (same : da = db) :
+    65536 * (b' - a') = 78125 * (b - a) := by
+  omega
+
+private theorem hilbert_gap_power_succ (i : ℕ) (g g' g₀ : ℤ)
+    (step : 65536 * g' = 78125 * g)
+    (prev : (65536 : ℤ) ^ i * g = (78125 : ℤ) ^ i * g₀) :
+    (65536 : ℤ)^(i + 1) * g' = (78125 : ℤ)^(i + 1) * g₀ := by
+  calc
+    (65536 : ℤ)^(i + 1) * g' = 65536^i * (65536 * g') := by
+      rw [pow_succ, mul_assoc]
+    _ = 78125 * (65536^i * g) := by rw [step]; ac_rfl
+    _ = 78125^(i + 1) * g₀ := by rw [prev, pow_succ]; ac_rfl
+
+-- The induction tracks three gap invariants with isolated arithmetic steps.
 theorem hilbert_seven_four_seed_gap (u d : Fin 4 → ℕ → ℤ) (T : ℕ)
     (ap₁ : u 0 0 + u 2 0 = 2 * u 1 0) (ap₂ : u 1 0 + u 3 0 = 2 * u 2 0)
-    (step : ∀ a i, i < T → 65536 * u a (i+1) = 78125 * u a i + d a i)
+    (step : ∀ a i, i < T → 65536 * u a (i + 1) = 78125 * u a i + d a i)
     (digits : ∀ a i, i < T → 21 ≤ d a i ∧ d a i ≤ 23) :
     (65536 : ℤ)^T ∣ u 1 0 - u 0 0 := by
   have invariant : ∀ i ≤ T, u 0 i + u 2 i = 2 * u 1 i ∧
@@ -293,25 +302,18 @@ theorem hilbert_seven_four_seed_gap (u d : Fin 4 → ℕ → ℤ) (T : ℕ)
     | zero => exact fun _ => ⟨ap₁, ap₂, by simp⟩
     | succ i ih =>
         intro bound
-        have hlt : i < T := by omega
-        obtain ⟨prev₁, prev₂, prevGap⟩ := ih (by omega)
+        have hlt : i < T := Nat.lt_of_succ_le bound
+        obtain ⟨prev₁, prev₂, prevGap⟩ := ih (Nat.le_of_lt hlt)
         obtain ⟨next₁, next₂, same, _⟩ := hilbert_seven_four_seed_step
           (u 0 i) (u 1 i) (u 2 i) (u 3 i)
-          (u 0 (i+1)) (u 1 (i+1)) (u 2 (i+1)) (u 3 (i+1))
+          (u 0 (i + 1)) (u 1 (i + 1)) (u 2 (i + 1)) (u 3 (i + 1))
           (d 0 i) (d 1 i) (d 2 i) (d 3 i) prev₁ prev₂
           (step 0 i hlt) (step 1 i hlt) (step 2 i hlt) (step 3 i hlt)
           (digits 0 i hlt) (digits 1 i hlt) (digits 2 i hlt) (digits 3 i hlt)
         refine ⟨next₁, next₂, ?_⟩
-        have gap : 65536 * (u 1 (i+1) - u 0 (i+1)) = 78125 * (u 1 i - u 0 i) := by
-          have h₀ := step 0 i hlt
-          have h₁ := step 1 i hlt
-          omega
-        calc
-          (65536 : ℤ)^(i+1) * (u 1 (i+1) - u 0 (i+1)) =
-              65536^i * (65536 * (u 1 (i+1) - u 0 (i+1))) := by
-            rw [pow_succ, mul_assoc]
-          _ = 78125 * (65536^i * (u 1 i - u 0 i)) := by rw [gap]; ac_rfl
-          _ = 78125^(i+1) * (u 1 0 - u 0 0) := by rw [prevGap, pow_succ]; ac_rfl
+        have gap := hilbert_equal_digit_gap _ _ _ _ _ _
+          (step 0 i hlt) (step 1 i hlt) same
+        exact hilbert_gap_power_succ i _ _ _ gap prevGap
   have coprime : IsCoprime (65536 : ℤ) (78125 : ℤ) :=
     Int.isCoprime_iff_gcd_eq_one.mpr (by decide)
   have powers : IsCoprime ((65536 : ℤ)^T) ((78125 : ℤ)^T) :=
@@ -340,20 +342,20 @@ theorem hilbert_seven_pair_subset_constant : (30000 : ℕ) * 30001 < 10^9 := by
   decide
 
 theorem hilbert_seven_constant_digit_forces_gap (u : ℕ → ℤ) (d : ℤ) (B : ℕ)
-    (step : ∀ i < B, 65536 * u (i+1) = 78125 * u i + d)
+    (step : ∀ i < B, 65536 * u (i + 1) = 78125 * u i + d)
     (digit : 21 ≤ d ∧ d ≤ 23) : (65536 : ℤ)^B ∣ 12589 * u 0 + d := by
   let z (i : ℕ) : ℤ := 12589 * u i + d
   let w (j : Fin 4) (i : ℕ) : ℤ := u i + (j.val : ℤ) * z i
-  have homogeneous (i : ℕ) (hi : i < B) : 65536 * z (i+1) = 78125 * z i := by
+  have homogeneous (i : ℕ) (hi : i < B) : 65536 * z (i + 1) = 78125 * z i := by
     calc
-      65536 * z (i+1) = 12589 * (65536 * u (i+1)) + 65536 * d := by
+      65536 * z (i + 1) = 12589 * (65536 * u (i + 1)) + 65536 * d := by
         dsimp [z]
         ring
       _ = 78125 * z i := by rw [step i hi]; dsimp [z]; ring
   have affineStep (j : Fin 4) (i : ℕ) (hi : i < B) :
-      65536 * w j (i+1) = 78125 * w j i + d := by
+      65536 * w j (i + 1) = 78125 * w j i + d := by
     calc
-      65536 * w j (i+1) = 65536 * u (i+1) + (j.val : ℤ) * (65536 * z (i+1)) := by
+      65536 * w j (i + 1) = 65536 * u (i + 1) + (j.val : ℤ) * (65536 * z (i + 1)) := by
         dsimp [w]
         ring
       _ = 78125 * w j i + d := by rw [step i hi, homogeneous i hi]; dsimp [w]; ring
@@ -379,18 +381,18 @@ theorem hilbert_seven_midpoint_step (a b c a' b' c' da db dc : ℤ)
   omega
 
 theorem hilbert_seven_three_shift_coefficient (j k : ℕ) (ordered : j < k) :
-    (65536 : ℤ)^k + 78125^k - 2 * 78125^j * 65536^(k-j) ≠ 0 := by
+    (65536 : ℤ)^k + 78125^k - 2 * 78125^j * 65536^(k - j) ≠ 0 := by
   intro zero
   have divPow (n : ℕ) (positive : 0 < n) : (65536 : ℤ) ∣ (65536 : ℤ)^n := by
     cases n with
     | zero => omega
     | succ n => exact ⟨65536^n, by rw [pow_succ']⟩
   have first := divPow k (by omega)
-  obtain ⟨s, hs⟩ := divPow (k-j) (by omega)
-  have rest : (65536 : ℤ) ∣ 2 * (78125 : ℤ)^j * (65536 : ℤ)^(k-j) :=
+  obtain ⟨s, hs⟩ := divPow (k - j) (by omega)
+  have rest : (65536 : ℤ) ∣ 2 * (78125 : ℤ)^j * (65536 : ℤ)^(k - j) :=
     ⟨2 * 78125^j * s, by rw [hs]; ac_rfl⟩
   have sumDiv : (65536 : ℤ) ∣ (65536 : ℤ)^k + (78125 : ℤ)^k := by
-    have equation : (65536 : ℤ)^k + 78125^k = 2 * 78125^j * 65536^(k-j) := by
+    have equation : (65536 : ℤ)^k + 78125^k = 2 * 78125^j * 65536^(k - j) := by
       omega
     rw [equation]
     exact rest
