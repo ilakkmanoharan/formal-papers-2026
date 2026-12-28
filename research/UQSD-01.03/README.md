@@ -1,0 +1,6 @@
+# UQSD-01.03 — owner-side formalization staging
+Published preprint: https://sci-layer.vercel.app/articles/uqsd-01-03-quantum-locality-v01
+Source: https://github.com/ilakkmanoharan/ilak-conjectures/pull/82
+PDF: https://sci-layer.vercel.app/papers/uqsd-01-03-quantum-locality-v01/uqsd-01-03-quantum-locality-v01.pdf
+
+The central finite-dimensional assertions R1–R6 are mapped to 35 individually named compiler-accepted Mathlib theorems. Real probability, exact controlled arrival and metric axioms are formalized; general mixed-state extension, many-body bounds and physical emergence are not. This is separate owner-side staging, no official upstream claim. Local build is pinned to Mathlib 0df444a360eaa60ab8c11dca51a86af692955474, Lean 4.33.1. Before official upstream submission, port to current pinned PaperLib, generate target formalization.yaml and lake-manifest, perform target gates and license/CLA review, check duplicate and contribution scope. No PDF/raw manuscript is added to this fork. AI assistance disclosed at source.
