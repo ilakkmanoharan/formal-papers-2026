@@ -13,6 +13,8 @@ sources:
     url: "https://sci-layer.vercel.app/articles/hilbert-affine-rigidity"
     relationship: "formalizes"
     license: "CC-BY-4.0"
+    author_endorsement: "other"
+    note: "Source and project list the same author; no separate endorsement or author verification of this port is asserted."
     year: 2026
     source_category: "other"
 related_formalizations:
