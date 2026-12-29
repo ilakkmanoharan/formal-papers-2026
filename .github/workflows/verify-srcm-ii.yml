@@ -1,0 +1,36 @@
+name: Owner SRCM-II standalone verification
+on:
+  pull_request:
+    paths:
+      - 'theory/SRCM-11-20-2026-12-27/**'
+      - '.github/workflows/verify-srcm-ii.yml'
+  push:
+    paths:
+      - 'theory/SRCM-11-20-2026-12-27/**'
+      - '.github/workflows/verify-srcm-ii.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-srcm-ii:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean 4.19.0
+        run: |
+          curl --fail --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.19.0/lean-4.19.0-linux.tar.zst -o "$RUNNER_TEMP/lean.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/lean.tar.zst" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/lean-4.19.0-linux/bin" >> "$GITHUB_PATH"
+          echo "92c3d35b5bfaa5e0fea413a775d504cf46cd95e1345df61c2274f76779e7e023  $RUNNER_TEMP/lean-4.19.0-linux/bin/lean" | sha256sum -c -
+      - name: Exact manifest, kernel, axiom and regression checks
+        working-directory: theory/SRCM-11-20-2026-12-27
+        run: |
+          sha256sum -c SHA256SUMS
+          lean --version
+          lean lean/SRCMAdvanced.lean | tee hosted-axioms.txt
+          diff -u evidence/lean-axioms.txt hosted-axioms.txt
+          test "$(grep -c 'SRCMAdvanced\.' hosted-axioms.txt)" = 28
+          ! grep -En '\b(sorry|admit|axiom)\b' lean/SRCMAdvanced.lean
+          python3 tests/test_models.py
+          python3 experiments/check_models.py > hosted-experiments.json
+          diff -u evidence/experiment-results.json hosted-experiments.json
