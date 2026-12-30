@@ -15,6 +15,8 @@ sources:
     license: "CC-BY-4.0"
     year: 2026
     source_category: "other"
+    author_endorsement: "other"
+    note: "The source author authorized eligible research submission; manuscript-specific endorsement of this formalization has not been independently recorded."
 related_formalizations:
   - id: "https://github.com/ilakkmanoharan/SciLayer/tree/4f5ebb26a080268e36b6db9452ce1a11902c4c11/content/articles/collatz-tail-density-equivalence"
     relationship: "builds-on"
